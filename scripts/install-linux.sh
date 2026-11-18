@@ -6,6 +6,7 @@
 #               which reloads the blocks at boot.
 # Re-run after every update.   --uninstall: remove everything, including all svtoggle blocks.
 set -euo pipefail
+export PATH="$HOME/.cargo/bin:$PATH" # rustup installs here, often not on PATH
 repo=$(cd "$(dirname "$0")/.." && pwd)
 self="$repo/scripts/install-linux.sh"
 bin=~/.local/bin
