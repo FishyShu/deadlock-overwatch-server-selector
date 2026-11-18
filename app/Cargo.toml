@@ -1,14 +1,20 @@
 [package]
 name = "svtoggle"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2024"
 license = "MIT"
 
 [dependencies]
 eframe = { version = "0.37.0", default-features = false, features = ["glow", "default_fonts", "accesskit"] }
 svtoggle-core = { path = "../core" }
+
+[target.'cfg(windows)'.dependencies]
 tray-icon = "0.26.1"
 windows = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Threading", "Win32_Security", "Win32_System_Com", "Win32_UI_Shell", "Win32_UI_Shell_Common"] }
+
+# no default features above = no window backend; Linux needs these two
+[target.'cfg(target_os = "linux")'.dependencies]
+eframe = { version = "0.37.0", default-features = false, features = ["wayland", "x11"] }
 
 [dev-dependencies]
 earcutr = "0.5.0"

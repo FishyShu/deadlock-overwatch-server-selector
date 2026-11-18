@@ -20,7 +20,12 @@ pub fn data_dir() -> PathBuf {
     if let Some(dir) = portable_dir(std::env::current_exe().ok()) {
         return dir;
     }
-    let base = std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
+    // Windows: %APPDATA%. Linux: $XDG_CONFIG_HOME or ~/.config (not temp: protect.txt and presets live here)
+    let base = std::env::var_os("APPDATA")
+        .or_else(|| std::env::var_os("XDG_CONFIG_HOME"))
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
+        .unwrap_or_else(std::env::temp_dir);
     base.join("svtoggle")
 }
 
@@ -253,8 +258,8 @@ mod tests {
     #[test]
     fn portable_name_keeps_data_next_to_exe() {
         let p = |s: &str| portable_dir(Some(PathBuf::from(s)));
-        assert_eq!(p(r"E:\usb\svtoggle-portable.exe"), Some(PathBuf::from(r"E:\usb\svtoggle-data")));
-        assert_eq!(p(r"C:\Program Files\svtoggle\svtoggle-gui.exe"), None);
+        assert_eq!(p("E:/usb/svtoggle-portable.exe"), Some(PathBuf::from("E:/usb/svtoggle-data")));
+        assert_eq!(p("C:/Program Files/svtoggle/svtoggle-gui.exe"), None);
     }
 
     #[test]

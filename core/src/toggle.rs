@@ -31,8 +31,14 @@ pub fn set(fw: &Fw, prof: &Profile, region: &str, block: bool) -> Result<String,
     }
 }
 
+#[cfg(windows)]
 pub fn deny(e: FwError) -> String {
     if e.code().0 as u32 == 0x8007_0005 { "access denied: run as administrator".into() } else { e.to_string() }
+}
+
+#[cfg(not(windows))]
+pub fn deny(e: FwError) -> String {
+    e.to_string()
 }
 
 #[derive(Debug, PartialEq)]

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0 — 2026-11-18
+- **Linux support** (tested on CachyOS/KDE Wayland, Steam + Proton). Install with `scripts/install-linux.sh`; undo with `--uninstall`.
+- Linux blocks use one nftables table, `ip svtoggle`. nftables can't match a game exe, so a block is **system-wide but UDP only**: game traffic stops, websites in the same cloud ranges keep working over TCP. Other UDP to a blocked region (e.g. Discord voice) is blocked too.
+- The GUI and CLI run as your user. Changes go through a small root helper, `svtoggle-nft` (via pkexec + a polkit action, no password for the active desktop user), which takes only a rule name and parsed CIDRs. Blocks are kept in `/var/lib/svtoggle/rules.json` and reloaded at boot by `svtoggle-restore.service`.
+- Settings live in `~/.config/svtoggle` (`$XDG_CONFIG_HOME`).
+- Not on Linux yet: tray icon and the "now connected" match monitor (so the in-match warning never shows there).
+
 ## 0.4.0 — 2026-11-13
 Fixes from a second Codex review (design + project):
 - **Honesty:** website/README say what's experimental (Deadlock blocking, match detection) and that blocking stops connections to listed endpoints rather than guaranteeing a region. Overwatch pings are shown as estimates (`~60 ms`, "FASTEST NOW (EST.)").

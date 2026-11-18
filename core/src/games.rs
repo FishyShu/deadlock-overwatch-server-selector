@@ -2,7 +2,9 @@
 //! a region block can never break a website that happens to live in the same GCP/AWS range.
 use crate::refresh::data_dir;
 use std::path::{Path, PathBuf};
+#[cfg(windows)]
 use windows::Win32::System::Registry::{HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ, RegGetValueW};
+#[cfg(windows)]
 use windows::core::{HSTRING, PCWSTR};
 
 /// The game's exe: the user's override if set (and still there), else auto-detection.
@@ -56,6 +58,7 @@ fn name_ok(game: &str, path: &Path) -> bool {
     exe_name(game).zip(name).is_some_and(|(want, got)| want.eq_ignore_ascii_case(&got))
 }
 
+#[cfg(windows)]
 fn overwatch() -> Option<PathBuf> {
     let bnet = reg(HKEY_LOCAL_MACHINE, r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Overwatch", "InstallLocation")
         .map(|dir| PathBuf::from(dir).join(r"_retail_\Overwatch.exe"))
@@ -64,10 +67,12 @@ fn overwatch() -> Option<PathBuf> {
     bnet.or_else(|| steam_find(&[r"Overwatch\_retail_\Overwatch.exe", r"Overwatch 2\_retail_\Overwatch.exe"]))
 }
 
+#[cfg(windows)]
 fn deadlock() -> Option<PathBuf> {
     steam_find(&[r"Deadlock\game\bin\win64\deadlock.exe"])
 }
 
+#[cfg(windows)]
 /// First existing `steamapps\common\<rel>` across every Steam library.
 fn steam_find(rels: &[&str]) -> Option<PathBuf> {
     let steam = PathBuf::from(reg(HKEY_CURRENT_USER, r"Software\Valve\Steam", "SteamPath")?);
@@ -77,6 +82,28 @@ fn steam_find(rels: &[&str]) -> Option<PathBuf> {
         .chain([steam])
         .flat_map(|lib| rels.iter().map(move |r| lib.join(r"steamapps\common").join(r)))
         .find(|p| p.is_file())
+}
+
+// Linux: both games run through Proton, so the exes are the same Windows ones inside the Steam library.
+#[cfg(not(windows))]
+fn overwatch() -> Option<PathBuf> {
+    steam_find(&["Overwatch/Overwatch.exe", "Overwatch/_retail_/Overwatch.exe"])
+}
+
+#[cfg(not(windows))]
+fn deadlock() -> Option<PathBuf> {
+    steam_find(&["Deadlock/game/bin/win64/deadlock.exe"])
+}
+
+#[cfg(not(windows))]
+fn steam_find(rels: &[&str]) -> Option<PathBuf> {
+    let home = PathBuf::from(std::env::var_os("HOME")?);
+    let roots = [home.join(".local/share/Steam"), home.join(".steam/steam")];
+    let libs = roots.iter().flat_map(|r| {
+        let vdf = std::fs::read_to_string(r.join("steamapps/libraryfolders.vdf")).unwrap_or_default();
+        library_paths(&vdf).into_iter().chain([r.clone()])
+    });
+    libs.flat_map(|lib| rels.iter().map(move |r| lib.join("steamapps/common").join(r))).find(|p| p.is_file())
 }
 
 /// `"path"		"D:\\SteamLibrary"` lines from libraryfolders.vdf.
@@ -89,6 +116,7 @@ fn library_paths(vdf: &str) -> Vec<PathBuf> {
         .collect()
 }
 
+#[cfg(windows)]
 fn reg(root: HKEY, key: &str, val: &str) -> Option<String> {
     let mut buf = [0u16; 1024];
     let mut len = (buf.len() * 2) as u32;
@@ -111,10 +139,10 @@ mod tests {
     #[test]
     fn override_name_must_match_game_exe() {
         let ok = |g: &str, p: &str| super::name_ok(g, std::path::Path::new(p));
-        assert!(ok("overwatch", r"D:\Games\Overwatch\_retail_\OVERWATCH.EXE"));
-        assert!(ok("deadlock", r"E:\x\deadlock.exe"));
-        assert!(!ok("deadlock", r"E:\x\Overwatch.exe"));
-        assert!(!ok("overwatch", r"D:\Overwatch\Overwatch Launcher.exe"));
-        assert!(!ok("nope", r"E:\x\deadlock.exe"));
+        assert!(ok("overwatch", "D:/Games/Overwatch/_retail_/OVERWATCH.EXE"));
+        assert!(ok("deadlock", "E:/x/deadlock.exe"));
+        assert!(!ok("deadlock", "E:/x/Overwatch.exe"));
+        assert!(!ok("overwatch", "D:/Overwatch/Overwatch Launcher.exe"));
+        assert!(!ok("nope", "E:/x/deadlock.exe"));
     }
 }

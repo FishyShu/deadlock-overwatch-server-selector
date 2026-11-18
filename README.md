@@ -30,6 +30,11 @@ registers a `svtoggle` scheduled task and makes Desktop and Start Menu shortcuts
 
 **Portable:** use `svtoggle-portable.exe` instead (or rename any copy to contain "portable"). Same file, but it keeps presets and cached lists in a `svtoggle-data` folder beside itself, so it can live on a USB stick.
 
+**Linux:** clone the repo, then run `bash scripts/install-linux.sh` (needs Rust; asks for your password once).
+It installs `svtoggle` and `svtoggle-gui` to `~/.local/bin` with a menu entry, plus a root firewall helper, a polkit rule and a boot service.
+Blocks are nftables rules for **UDP only, system-wide** (Linux firewalls can't target one game). No tray or match detection on Linux yet.
+Uninstall: `bash scripts/install-linux.sh --uninstall`.
+
 Overwatch is detected from Battle.net or Steam installs; if the game isn't found, use the **Locate game** button to point svtoggle at the game exe.
 
 ## Using it
