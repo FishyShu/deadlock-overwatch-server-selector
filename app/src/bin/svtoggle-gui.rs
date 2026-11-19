@@ -366,7 +366,9 @@ impl App {
                     Some(e) => {
                         let exe = e.rsplit('\\').next().unwrap_or(e);
                         let ping = if self.profs[self.tab].game == "overwatch" { "ping: estimated, nearest AWS region" } else { "ping: Valve relay" };
-                        (format!("rules apply to {exe} only  \u{b7}  {ping}"), th::FAINT)
+                        // Linux nftables can't scope to an exe: blocks there are UDP for every app
+                        let scope = if cfg!(windows) { format!("rules apply to {exe} only") } else { "rules block UDP for all apps".into() };
+                        (format!("{scope}  \u{b7}  {ping}"), th::FAINT)
                     }
                     None => ("game not found: blocking disabled".into(), th::BAD),
                 };
