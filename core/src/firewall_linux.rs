@@ -29,8 +29,61 @@ type Result<T> = std::result::Result<T, FwError>;
 /// rule name -> (enabled, cidrs)
 pub type State = BTreeMap<String, (bool, Vec<String>)>;
 
+/// For the GUI's status reads: anything unreadable shows as "no rules".
 pub fn load_state() -> State {
-    std::fs::read_to_string(STATE).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+    read_state().unwrap_or_default()
+}
+
+/// For the root helper: a missing file is a first run, but a broken one is an error, so `restore`
+/// can never turn a corrupt file into "no rules" and wipe the live table.
+pub fn read_state() -> std::result::Result<State, String> {
+    match std::fs::read_to_string(STATE) {
+        Ok(s) => serde_json::from_str(&s).map_err(|e| format!("{STATE} is corrupt ({e}), not touching the firewall")),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(State::new()),
+        Err(e) => Err(format!("{STATE}: {e}")),
+    }
+}
+
+/// Most CIDRs one rule may hold. The biggest real region is a few hundred.
+pub const MAX_CIDRS: usize = 4096;
+/// Whole-state limits: a few dozen regions exist, so these only stop abuse (a store that grows
+/// forever, or many /8s that add up to "block the internet").
+pub const MAX_RULES: usize = 128;
+pub const MAX_ADDRS: u64 = 1 << 28; // 1/16 of IPv4; every real region together is far below this
+
+/// Limits over all rules at once. `rules` = (name, enabled, cidrs).
+pub fn check_state<'a>(rules: impl Iterator<Item = (&'a str, bool, Vec<Cidr>)>) -> std::result::Result<(), String> {
+    let (mut n, mut addrs) = (0usize, 0u64);
+    for (name, enabled, cidrs) in rules {
+        n += 1;
+        if enabled {
+            check_rule(name, &cidrs)?;
+            addrs += cidrs.iter().map(|c| 1u64 << (32 - c.len)).sum::<u64>();
+        }
+    }
+    if n > MAX_RULES {
+        return Err(format!("{n} rules stored, max {MAX_RULES}"));
+    }
+    if addrs > MAX_ADDRS {
+        return Err(format!("enabled blocks cover {addrs} addresses, max {MAX_ADDRS}"));
+    }
+    Ok(())
+}
+
+/// What the root helper accepts for one rule. Anyone in the desktop session can call it without a
+/// password, so it refuses whatever svtoggle itself would never send: foreign names, huge ranges.
+pub fn check_rule(name: &str, cidrs: &[Cidr]) -> std::result::Result<(), String> {
+    if !valid_name(name) || !name.starts_with("svtoggle ") {
+        return Err(format!("bad rule name {name:?}"));
+    }
+    if cidrs.is_empty() || cidrs.len() > MAX_CIDRS {
+        return Err(format!("{} CIDRs, want 1..={MAX_CIDRS}", cidrs.len()));
+    }
+    // a /7 or wider is a chunk of the internet, not a game region (also stops 0.0.0.0/0)
+    match cidrs.iter().find(|c| c.len < 8) {
+        Some(c) => Err(format!("{c} is too broad (shorter than /8)")),
+        None => Ok(()),
+    }
 }
 
 pub struct Fw;
@@ -119,6 +172,32 @@ mod tests {
         assert!(s.contains("elements = { 1.2.3.0/24, 5.6.7.8/32 }"));
         assert!(s.contains("udp ip daddr @r0 counter drop comment \"svtoggle overwatch eu\""));
         assert!(!s.contains("9.9.9.0") && !s.contains("@r1"));
+    }
+
+    #[test]
+    fn helper_refuses_what_svtoggle_never_sends() {
+        let c = |s: &str| Cidr::parse(s).unwrap();
+        assert!(check_rule("svtoggle overwatch eu", &[c("1.2.3.0/24"), c("10.0.0.0/8")]).is_ok());
+        assert!(check_rule("svtoggle x", &[c("0.0.0.0/0")]).is_err());
+        assert!(check_rule("svtoggle x", &[c("1.2.3.0/24"), c("2.0.0.0/7")]).is_err());
+        assert!(check_rule("evil", &[c("1.2.3.0/24")]).is_err()); // not our namespace
+        assert!(check_rule("svtoggle x", &[]).is_err());
+        assert!(check_rule("svtoggle x", &vec![c("1.2.3.4"); MAX_CIDRS + 1]).is_err());
+    }
+
+    #[test]
+    fn state_limits_add_up() {
+        let c = |s: &str| Cidr::parse(s).unwrap();
+        let eight = |i: u8| c(&format!("{i}.0.0.0/8"));
+        // 16 /8s = exactly the cap, one more is over: "block the internet" in /8 pieces fails
+        let ok: Vec<_> = (1..=16).map(eight).collect();
+        assert!(check_state([("svtoggle a", true, ok.clone())].into_iter()).is_ok());
+        let over: Vec<_> = (1..=17).map(eight).collect();
+        assert!(check_state([("svtoggle a", true, over.clone())].into_iter()).is_err());
+        // disabled rules don't count and aren't re-checked, so allow/remove can clean up old junk
+        assert!(check_state([("junk", false, vec![c("0.0.0.0/0")])].into_iter()).is_ok());
+        let many = (0..=MAX_RULES).map(|_| ("svtoggle x", false, vec![]));
+        assert!(check_state(many).is_err());
     }
 
     #[test]

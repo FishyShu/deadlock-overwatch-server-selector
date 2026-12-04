@@ -194,7 +194,7 @@
    "name": "Does it work on Linux, Mac or Steam Deck?",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "Windows 10/11 only. It's built on Windows Firewall, so the penguin and the apple are out of luck. Sorry."
+    "text": "Linux works (beta): blocks are nftables rules for UDP to the region from every app, not just the game, so voice chat to that region drops too. Mac is out of luck. Sorry."
    }
   }
  ]
@@ -330,7 +330,7 @@
     <details><summary>How do I undo everything?</summary>
       <p><b>Allow everything</b> turns every rule off. <code>install.ps1 -Uninstall</code> removes all svtoggle firewall rules, the scheduled task, the shortcuts and the program folder, then checks it actually did. Your settings in <code>%APPDATA%\svtoggle</code> stay (delete the folder if you want them gone), and firewall rules you made yourself are never touched.</p></details>
     <details><summary>Does it work on Linux, Mac or Steam Deck?</summary>
-      <p>Windows 10/11 only. It's built on Windows Firewall, so the penguin and the apple are out of luck. Sorry.</p></details>
+      <p>Linux works (beta): blocks are nftables rules for UDP to the region from every app, not just the game, so voice chat to that region drops too. Mac is out of luck. Sorry.</p></details>
   </section>
 </main>
 

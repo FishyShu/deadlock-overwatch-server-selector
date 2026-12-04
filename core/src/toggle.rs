@@ -15,13 +15,20 @@ pub fn set(fw: &Fw, prof: &Profile, region: &str, block: bool) -> Result<String,
     let name = rule_name(&prof.game, region);
     if block {
         let list = prof.block_list(region)?; // protect-guard runs here
-        // refuse rather than fall back to an all-programs rule: that would hit unrelated traffic
-        let exe = games::exe(&prof.game).ok_or_else(|| format!("{} exe not found, not blocking", prof.name))?;
-        fw.block(&name, &list, &exe.to_string_lossy()).map_err(deny)?;
+        // Windows: refuse rather than fall back to an all-programs rule: that would hit unrelated traffic.
+        // Linux: nft can't scope to an exe, the block is UDP for all apps, so no exe is needed.
+        let scope = if cfg!(windows) {
+            let exe = games::exe(&prof.game).ok_or_else(|| format!("{} exe not found, not blocking", prof.name))?;
+            fw.block(&name, &list, &exe.to_string_lossy()).map_err(deny)?;
+            format!("for {}", exe.display())
+        } else {
+            fw.block(&name, &list, "").map_err(deny)?;
+            "(UDP, all apps)".to_string()
+        };
         if let Some(old) = &r.legacy_rule {
             fw.allow(old).map_err(deny)?; // superseded; disabled, never deleted
         }
-        Ok(format!("Blocked {} ({} ranges) for {}", r.name, list.len(), exe.display()))
+        Ok(format!("Blocked {} ({} ranges) {scope}", r.name, list.len()))
     } else {
         fw.allow(&name).map_err(deny)?;
         if let Some(old) = &r.legacy_rule {

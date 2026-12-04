@@ -94,7 +94,7 @@ The full FAQ (VPNs, patch day, duo queues, updating, and more) lives on the [web
 
 **Stuck on "connecting"?** You probably blocked everywhere it wanted to go. Click *Allow everything*, then block a little less greedily.
 
-**Linux or Mac?** Windows 10/11 only. It's built on Windows Firewall, so the penguin and the apple are out of luck.
+**Linux or Mac?** Linux works (beta): blocks are nftables rules for UDP to the region from every app, not just the game, so voice chat to that region drops too. Mac is out of luck.
 
 ## Not verified yet (help wanted)
 - Deadlock: whether the game fails over to another relay or refuses to connect when a city is blocked.

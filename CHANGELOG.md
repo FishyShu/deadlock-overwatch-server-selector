@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.1 — 2026-12-04
+Linux hardening (from a Codex review):
+- The root helper `svtoggle-nft` refuses what svtoggle never sends: rule names outside `svtoggle …`, ranges wider than /8 (so no `0.0.0.0/0`), empty or 4096+ CIDR rules. Rules already in the state file are re-checked on every call.
+- Changes are serialized with a lock, and the state file is written atomically (fresh temp file, fsync, rename). A corrupt state file is now an error instead of "no rules", so `restore` can't wipe live blocks.
+- Finds `nft` in `/usr/sbin` (Debian/Ubuntu) as well as `/usr/bin`.
+- Blocking on Linux no longer needs the game exe found, and says "(UDP, all apps)". README + site FAQ: Linux works (beta).
+- CI: tests + release build on Linux and Windows.
+
 ## 0.5.0 — 2026-11-18
 - **Linux support** (tested on CachyOS/KDE Wayland, Steam + Proton). Install with `scripts/install-linux.sh`; undo with `--uninstall`.
 - Linux blocks use one nftables table, `ip svtoggle`. nftables can't match a game exe, so a block is **system-wide but UDP only**: game traffic stops, websites in the same cloud ranges keep working over TCP. Other UDP to a blocked region (e.g. Discord voice) is blocked too.
