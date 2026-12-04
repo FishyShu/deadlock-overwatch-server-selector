@@ -806,6 +806,10 @@ impl eframe::App for App {
 }
 
 fn main() -> eframe::Result {
+    // shortcut: native Wayland flickers around the map (seen on KDE + NVIDIA 620, glow renderer); XWayland
+    // doesn't. Retry native Wayland after an eframe/driver update. Safe: nothing else runs yet.
+    #[cfg(target_os = "linux")]
+    unsafe { std::env::remove_var("WAYLAND_DISPLAY") };
     // screenshot mode is a throwaway dev run: let it start beside a running copy
     if std::env::var_os("SVTOGGLE_SHOT").is_none() && !svtoggle::single::claim() {
         return Ok(()); // already running: it was told to show its window

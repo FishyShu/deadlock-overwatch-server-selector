@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.5.2 — 2026-12-04
+- Linux: the window runs through XWayland. Native Wayland flickered around the map (KDE + NVIDIA).
+
 ## 0.5.1 — 2026-12-04
 Linux hardening (from a Codex review):
 - The root helper `svtoggle-nft` refuses what svtoggle never sends: rule names outside `svtoggle …`, ranges wider than /8 (so no `0.0.0.0/0`), empty or 4096+ CIDR rules. Rules already in the state file are re-checked on every call.
